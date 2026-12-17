@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jobs in Rails: notes from SF Ruby 2026</title>
+<link rel="icon" href="assets/px-coin.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="sky"></div>
+  <div id="far" class="layer">
+    <img src="assets/px-cloud-md.png" style="left:120px;top:10px;width:192px" alt="">
+    <img src="assets/px-cloud-md.png" style="left:1560px;top:4px;width:192px" alt="">
+    <img src="assets/px-cloud.png" style="left:900px;top:16px;width:136px" alt="">
+    <img src="assets/px-cloud-md.png" style="left:2250px;top:4px;width:192px" alt="">
+    <img src="assets/px-cloud-md.png" style="left:2750px;top:0px;width:192px" alt="">
+    <img src="assets/px-cloud.png" style="left:3250px;top:14px;width:136px" alt="">
+  </div>
+
+  <!-- 1 -->
+  <section class="slide title" data-sky="day">
+    <img class="logo" src="assets/logo8bit-transparent.png" alt="San Francisco Ruby Conference '26">
+    <div class="titletext">
+      <h1>Jobs<br>in Rails</h1>
+      <p>Doing slow work in the background with Sidekiq, Solid Queue and GoodJob</p>
+    </div>
+    <img class="isle i1" src="assets/px-island.png" alt=""><img class="puff" style="left:1480px;top:150px;width:288px" src="assets/px-cloud-lg.png" alt="">
+    <aside>[0:20] I was at SF Ruby in November. Background jobs kept coming up, so that is what this talk is about. We'll cover what a job is, how it works, and the three main ways to run them in Rails.</aside>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide conf" data-sky="day">
+    <h2>SF Ruby 2026</h2>
+    <p class="lead">November 10–12 at SFJAZZ. Three sessions covered background jobs.</p>
+    <div class="talks">
+      <article><em>Main stage</em><canvas data-s="sidekiq" data-px="9"></canvas><h3>Background processing at Gusto</h3><p>Phillip Campbell, Gusto</p><b>Sidekiq</b></article>
+      <article><em>Main stage</em><canvas data-s="solid" data-px="9"></canvas><h3>Solid Queue: two years on Rails</h3><p>Rosa Gutiérrez, 37signals</p><b>Solid Queue</b></article>
+      <article><em>Small room Q&amp;A</em><canvas data-s="goodjob" data-px="9"></canvas><h3>When to choose Sidekiq, Solid Queue, GoodJob and more</h3><p>Ken Decanio and Cameron Dutro</p><b>GoodJob and the rest</b></article>
+    </div>
+    <aside>[0:25] The conference ran three days: two days of talks and a community day. Two main stage talks covered Sidekiq and Solid Queue. There were also sessions in a smaller room. I went to the Q&A there on choosing between the tools, and that is where GoodJob came up.</aside>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide what" data-sky="day" data-steps="1">
+    <h2>What is a job?</h2>
+    <p class="lead">Work your app saves for later, so nobody has to wait for it.</p>
+    <div class="race r1">
+      <canvas data-s="user" data-px="9"></canvas>
+      <div class="lane"><h3>Without a job</h3>
+        <div class="bars"><i class="bar red" style="--w:260px;--d:.3s">Sign up</i><i class="bar slow" style="--w:940px;--d:.8s;--t:3.2s">Send welcome email</i></div>
+        <p>The user waits for all of it</p></div>
+    </div>
+    <div class="race r2">
+      <canvas data-s="user" data-px="9"></canvas>
+      <div class="lane"><h3>With a job</h3>
+        <div class="bars"><i class="bar red" style="--w:260px;--d:.3s">Sign up</i><i class="done">Done!</i></div>
+        <div class="bars later"><canvas data-s="job" data-px="5"></canvas><i class="bar blue" style="--w:860px;--d:1.1s;--t:3.2s">Send welcome email</i></div>
+        <p>The email goes out in the background</p></div>
+    </div>
+    <aside>[0:30] Someone signs up and we send a welcome email. If we send it inside the request, they stare at a spinner until the mail server answers.
+NEXT → With a job, we save a note that says "send this email" and respond right away. Good candidates: emails, PDFs, calls to other companies' APIs, imports.</aside>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide how" data-sky="day">
+    <h2>How a job runs</h2>
+    <div class="scene">
+      <div class="st a"><img src="assets/logo8bit-mascot.png" alt="Rails app"><img class="base" src="assets/px-island.png" alt=""></div>
+      <div class="st q"><div class="belt"><i></i><i></i><i></i></div><img class="base" src="assets/px-island.png" alt=""></div>
+      <div class="st w"><canvas data-s="worker" data-px="15"></canvas><img class="base" src="assets/px-island.png" alt=""></div>
+      <canvas class="env" data-s="job" data-px="7" style="--o:0s"></canvas>
+      <canvas class="env" data-s="job" data-px="7" style="--o:-2s"></canvas>
+      <canvas class="env" data-s="job" data-px="7" style="--o:-4s"></canvas>
+      <canvas class="env" data-s="job" data-px="7" style="--o:-6s"></canvas>
+    </div>
+    <div class="three">
+      <div><h3>App</h3><p>Writes the job down and moves on</p></div>
+      <div><h3>Queue</h3><p>Holds it in Redis or a database</p></div>
+      <div><h3>Worker</h3><p>A separate process runs it, and can retry it if it fails</p></div>
+    </div>
+    <code class="line">WelcomeEmailJob.<b>perform_later</b>(user)</code>
+    <aside>[0:40] Three parts. The app enqueues a job, which is just a class name and some arguments. The queue stores it. A worker, usually a separate process, picks it up and runs it.
+The line at the bottom is Active Job, Rails' common interface. You write the job once and choose which tool runs it behind the scenes.</aside>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide thread" data-sky="day" data-steps="1">
+    <h2>Isn’t that just a thread?</h2>
+    <div class="mem">
+      <span class="tag">Inside your running process</span>
+      <div class="row"><canvas data-s="gem" data-px="7"></canvas><b>Ruby thread</b><code>Thread.new { send_email }</code><em>Gone</em></div>
+      <div class="row"><canvas data-s="gopher" data-px="6"></canvas><b>Goroutine</b><code>go sendEmail()</code><em>Gone</em></div>
+      <div class="row"><canvas data-s="crab" data-px="6"></canvas><b>Rust task</b><code>tokio::spawn(send_email())</code><em>Gone</em></div>
+    </div>
+    <div class="disk">
+      <span class="tag">Saved in Redis or a database</span>
+      <div class="row"><canvas data-s="job" data-px="7"></canvas><b>Rails job</b><code>EmailJob.perform_later</code><em>Still queued</em></div>
+    </div>
+    <p class="punch">Workers still use threads to run jobs. The job is the saved record of what to do.</p>
+    <div class="boom">CRASH!</div>
+    <aside>[0:50] Every language has a way to do things at the same time. Ruby has threads, though only one runs Ruby code at a time because of the GVL, so they help most when waiting on the network. Goroutines and Tokio tasks are much lighter, so you can have huge numbers of them, and they can use every core.
+They all live in memory. What happens if the server restarts or we deploy?
+NEXT → Anything in memory is gone. The queued job was saved somewhere else, so another worker, even on another machine, can pick it up.
+The two ideas work together: the worker uses threads to run several jobs at once.</aside>
+  </section>
+
+  <!-- 6 -->
+  <section class="slide kiq" data-sky="sunset" data-wipe="#8b0000" data-steps="1">
+    <div class="hero"><canvas data-s="sidekiq" data-px="24"></canvas><img class="base" src="assets/px-island.png" alt=""></div>
+    <div class="info">
+      <h2>Sidekiq</h2>
+      <p class="lead">The fast one. Jobs live in Redis, and threads work through them.</p>
+      <div class="big"><span id="count">200</span>M+</div>
+      <p class="cap">jobs a day at Gusto</p>
+      <div class="sla">
+        <p>Gusto names queues by how long a job can wait</p>
+        <code>within_30_seconds</code><code>within_5_minutes</code><code>within_1_hour</code><code>within_24_hours</code>
+      </div>
+    </div>
+    <aside>[0:45] Sidekiq is the long-time favourite. It keeps jobs in Redis, which is very fast, but that is one more service to run. The core is open source, with paid Pro and Enterprise versions. One catch: in the free version, a job that is mid-run when a worker crashes can be lost. Pro fixes that.
+Gusto runs payroll on it: more than 200 million jobs a day.
+NEXT → My favourite idea from the talk: they don't name queues "high" or "low", they name them after a promise. "Important" is an opinion. "Starts within 5 minutes" is something you can measure and alert on.
+We'll look inside it later in the talk.</aside>
+  </section>
+
+  <!-- 7 -->
+  <section class="slide sq" data-sky="deep" data-wipe="#1d5fa8">
+    <h2>Solid Queue</h2>
+    <p class="lead">The Rails default. Your database is the queue, so no Redis needed.</p>
+    <div class="map">
+      <canvas class="walker" data-s="solid" data-px="11"></canvas>
+      <div class="lvl" style="--i:0"><i>1.0</i><b>Sep 2024</b><p>Default in new Rails 8 apps</p></div>
+      <div class="lvl" style="--i:1"><i>1.6</i><b>Jul 2026</b><p>Fibers, handy for slow AI calls</p></div>
+      <div class="lvl" style="--i:2"><i>1.7</i><b>Aug 2026</b><p>Batches of jobs</p></div>
+      <div class="lvl next" style="--i:3"><i>2.0</i><b>Next up</b><p>Previewed at SF Ruby</p></div>
+    </div>
+    <p class="dbs">Works with PostgreSQL, MySQL and SQLite</p>
+    <aside>[0:40] Solid Queue comes from 37signals and is what new Rails 8 apps get out of the box. Jobs are rows in a SQL database. Workers check for new rows every so often, and a database feature called SKIP LOCKED lets many workers grab jobs without getting in each other's way.
+Rosa's keynote looked back at two years of it. Recent releases added fibers, which suit jobs that mostly wait, like LLM calls, and batches, which people had asked for since the start. Version 2.0 is next.
+(It needs Rails 7.1 or newer, so it is not an option for us yet.)</aside>
+  </section>
+
+  <!-- 8 -->
+  <section class="slide gj" data-steps="1" data-sky="mint" data-wipe="#1f8f4f">
+    <div class="info">
+      <h2>GoodJob</h2>
+      <p class="lead">The Postgres one. It uses features only Postgres has, so workers hear about new jobs right away.</p>
+      <p class="dbs">Batches, scheduled jobs and a dashboard are all included for free</p>
+      <div class="adv">
+        <h3>Advisory locks</h3>
+        <p>A worker asks Postgres to lock a job’s ID before running it. Only one worker can hold that lock.</p>
+        <p><b>If the worker crashes, Postgres drops the lock</b> and another worker can take the job.</p>
+      </div>
+    </div>
+    <div class="locks">
+      <div class="lockjob"><canvas data-s="job" data-px="16"></canvas><canvas class="shut" data-s="lock" data-px="10"></canvas><canvas class="open" data-s="unlock" data-px="10"></canvas></div>
+      <div class="lw l1"><canvas data-s="worker" data-px="13"></canvas><img class="base" src="assets/px-island.png" alt=""><b>Worker 1</b></div>
+      <div class="lw l2"><canvas data-s="worker" data-px="13"></canvas><img class="base" src="assets/px-island.png" alt=""><b>Worker 2</b></div>
+      <div class="say"><span class="p1">Worker 1 holds the lock</span><span class="p2">Worker 2 skips this job</span><span class="p3">Worker 1 crashes: unlocked</span><span class="p4">Worker 2 takes the job</span></div>
+    </div>
+    <div class="tap">
+      <div class="ele"><canvas data-s="goodjob" data-px="22"></canvas><canvas class="thumb" data-s="thumb" data-px="11"></canvas></div>
+      <div class="bubble">New job!</div>
+      <canvas class="wk" data-s="worker" data-px="13"></canvas>
+      <img class="base b1" src="assets/px-island.png" alt=""><img class="base b2" src="assets/px-island.png" alt="">
+    </div>
+    <aside>[0:45] GoodJob also uses your database, but only Postgres. Postgres has a feature called LISTEN/NOTIFY, so instead of a worker asking "anything new?" over and over, Postgres taps it on the shoulder. It can even run inside your web process, which is nice for small apps.
+(next) How do two workers avoid grabbing the same job? Advisory locks. It's a lock on a number your app picks, and Postgres just keeps track of who holds it. GoodJob makes that number from the job's ID. A second worker that tries gets "no" straight away and moves on, with no waiting.
+The nice part is crashes. The lock belongs to the database connection, so when the worker dies and its connection closes, Postgres releases it. The job may have been half done, so it still has to be safe to run twice.
+If asked: Solid Queue locks the row itself instead, with FOR UPDATE SKIP LOCKED. GoodJob has that as an experimental option too. The catch with advisory locks is that they need a steady connection, so they don't work with PgBouncer in transaction mode.</aside>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide pick" data-sky="night" data-wipe="#0b0d1a">
+    <h2>Choose your player</h2>
+    <div class="players">
+      <article style="--i:0"><canvas data-s="sidekiq" data-px="11"></canvas><h3>Sidekiq</h3><dl><dt>Keeps jobs in</dt><dd>Redis</dd><dt>Pick it for</dt><dd>Huge volume, or if you already run Redis</dd></dl></article>
+      <article style="--i:1"><canvas data-s="solid" data-px="11"></canvas><h3>Solid Queue</h3><dl><dt>Keeps jobs in</dt><dd>Your SQL database</dd><dt>Pick it for</dt><dd>A new Rails app with nothing extra to run</dd></dl></article>
+      <article style="--i:2"><canvas data-s="goodjob" data-px="11"></canvas><h3>GoodJob</h3><dl><dt>Keeps jobs in</dt><dd>Postgres</dd><dt>Pick it for</dt><dd>Postgres apps that want quick pickup</dd></dl></article>
+    </div>
+    <aside>[0:25] All three are solid choices. New Rails app: start with Solid Queue, it's already there. All in on Postgres: look at GoodJob. Very high volume, or Redis is already running: Sidekiq. Active Job makes switching easier, but retries and tool-specific features need checking when you move.
+Next we look inside Sidekiq. (For a 5-minute version, jump to the last slide from here.)</aside>
+  </section>
+
+  <!-- 10: Sidekiq deep dive starts here -->
+  <section id="inside" class="slide inside" data-sky="sunset" data-wipe="#8b0000">
+    <h2>Inside Sidekiq</h2>
+    <div class="rds"><canvas data-s="redis" data-px="17"></canvas><h3>Redis</h3><p>Holds every waiting job</p></div>
+    <canvas class="fly" data-s="job" data-px="7"></canvas>
+    <div class="proc"><span class="tag">One Sidekiq process</span>
+      <div class="crew"><canvas data-s="worker" data-px="8"></canvas><canvas data-s="worker" data-px="8"></canvas><canvas data-s="worker" data-px="8"></canvas><canvas data-s="worker" data-px="8"></canvas><canvas data-s="worker" data-px="8"></canvas></div>
+      <p><b>5 worker threads.</b> Each one runs one job at a time.</p>
+      <div class="duo">
+        <div><canvas data-s="clock" data-px="8"></canvas><p><b>Scheduler</b><br>Queues retries and scheduled jobs when they’re due</p></div>
+        <div><canvas class="beat" data-s="heart" data-px="8"></canvas><p><b>Heartbeat</b><br>Tells Redis “I’m alive” every 5 seconds</p></div>
+      </div>
+    </div>
+    <aside>[0:45] Let's open it up. A Sidekiq process is your whole Rails app loaded without a web server. Redis sits outside it and holds the waiting jobs.
+Inside are worker threads. Five is the default since Sidekiq 7, and you can change it in the config. Five threads means five jobs at once, and each needs its own database connection.
+Two helper threads run beside them. The scheduler checks for jobs that are due. The heartbeat is how the Sidekiq web page knows which processes are running.</aside>
+  </section>
+
+  <!-- 11 -->
+  <section class="slide json" data-sky="sunset">
+    <h2>A job is just JSON</h2>
+    <div class="two">
+      <pre><code>{
+  <b>"class"</b>: "WelcomeEmailJob",
+  <b>"args"</b>:  ["gid://app/User/42"],
+  <b>"queue"</b>: "mailers",
+  <b>"retry"</b>: true
+}</code></pre>
+      <p class="lead">The argument is a pointer to user 42. The worker loads the user when the job runs, so it sees the latest data.</p>
+    </div>
+    <div class="pipe">
+      <div><code>LPUSH</code><p>App adds a job</p></div>
+      <div class="belt"><i><canvas  data-s="job" data-px="7"></canvas></i><i><canvas  data-s="job" data-px="7"></canvas></i><i><canvas  data-s="job" data-px="7"></canvas></i><i><canvas  data-s="job" data-px="7"></canvas></i><i><canvas  data-s="job" data-px="7"></canvas></i></div>
+      <div><code>BRPOP</code><p>Worker takes the oldest</p></div>
+    </div>
+    <aside>[0:40] This is all a job is: a class name, some arguments and a few settings, saved as text. I've simplified it here. If you go through Active Job, the real one has a wrapper around it.
+Each queue is a Redis list. LPUSH adds a job at one end and BRPOP takes one from the other, so the oldest goes first. The B stands for blocking: an idle thread waits on Redis and gets a job the moment one arrives. That is a big part of why Sidekiq is quick.
+Notice that BRPOP removes the job from Redis before it runs. That matters in two slides.</aside>
+  </section>
+
+  <!-- 12 -->
+  <section class="slide order" data-sky="sunset">
+    <h2>Which queue goes first?</h2>
+    <p class="lead">With no weights set, queues are checked from the top of the list down, every time.</p>
+    <div class="qs">
+      <div class="qrow q1"><code>billing</code><span></span><em>Empty, keep looking</em></div>
+      <div class="qrow q2"><code>mailers</code><span><canvas  data-s="job" data-px="6"></canvas><canvas  data-s="job" data-px="6"></canvas><canvas  data-s="job" data-px="6"></canvas></span><em>Take one!</em></div>
+      <div class="qrow q3"><code>reports</code><span><canvas  data-s="job" data-px="6"></canvas><canvas  data-s="job" data-px="6"></canvas><canvas  data-s="job" data-px="6"></canvas><canvas  data-s="job" data-px="6"></canvas><canvas  data-s="job" data-px="6"></canvas></span><em>Waits for the rest</em></div>
+      <canvas class="picker" data-s="worker" data-px="11"></canvas>
+    </div>
+    <p class="dbs">The more queues you have, the more the order of that list matters.</p>
+    <aside>[0:40] The queue names here are just examples. If you list queues with no weights, Sidekiq treats that as strict order. A queue only gets picked when everything above it is empty. If something near the top gets flooded, queues near the bottom can wait a long time.
+So check that the order in your config is one you chose. The other option is weights, where Sidekiq picks at random but favours the heavier queues.
+So how would we know if a queue is waiting too long? That's the next slide.</aside>
+  </section>
+
+  <!-- 13 -->
+  <section class="slide wait" data-sky="sunset">
+    <h2>Is a queue too slow?</h2>
+    <p class="lead">Put the promise in the name, and you can tell at a glance.</p>
+    <div class="qs">
+      <div class="prow" style="--i:0"><code>within_30_seconds</code><span class="meter"><i style="--w:15%"></i></span><em>4 sec</em></div>
+      <div class="prow late" style="--i:1"><code>within_5_minutes</code><span class="meter"><i style="--w:100%"></i></span><em>8 min: alert!</em></div>
+      <div class="prow" style="--i:2"><code>within_1_hour</code><span class="meter"><i style="--w:20%"></i></span><em>12 min</em></div>
+    </div>
+    <p class="dbs">Watch how long the oldest job has waited, not how many jobs there are.</p>
+    <pre>Sidekiq::Queue.new(<b>"mailers"</b>).latency  <b># seconds</b></pre>
+    <aside>[0:40] This is Gusto's idea from earlier. The numbers are made up. The bar shows how much of the promised wait is used up.
+Queue size doesn't tell you much: 10,000 quick jobs can clear in a minute, and 5 slow ones can block for an hour. Wait time tells you if someone is affected.
+You don't have to rename every queue to start. That one line gives the wait for any queue. Measure first, see which queues really wait, then decide which ones to merge.
+A good question for any team: which jobs truly need to start within 30 seconds?</aside>
+  </section>
+
+  <!-- 14 -->
+  <section class="slide fail" data-sky="sunset">
+    <h2>When a job fails</h2>
+    <p class="lead">Sidekiq tries again up to 25 times over about three weeks, waiting longer each time.</p>
+    <div class="stairs">
+      <div style="--i:0"><b>30 sec</b><i>1</i></div><div style="--i:1"><b>6 min</b><i>5</i></div><div style="--i:2"><b>2 hours</b><i>10</i></div><div style="--i:3"><b>11 hours</b><i>15</i></div><div style="--i:4"><b>1.5 days</b><i>20</i></div><div style="--i:5"><b>4 days</b><i>25</i></div>
+      <div class="dead"><canvas data-s="tomb" data-px="15"></canvas><b>Dead set</b><p>Kept 6 months</p></div>
+    </div>
+    <p class="cap2">Approximate wait before each retry</p>
+    <aside>[0:40] If a job raises an error, Sidekiq puts it in a retry list with a time to try again. The wait starts at about 30 seconds and grows to about 4 days by the last try. The idea is that you have time to ship a fix, and the job then succeeds by itself.
+After 25 tries it lands in the dead set. You can see it and re-run it from the Sidekiq web page. It is dropped after 6 months.
+These are the defaults. A job can set its own limits, for example with Active Job's retry_on.</aside>
+  </section>
+
+  <!-- 15 -->
+  <section class="slide deploy" data-sky="sunset" data-steps="2">
+    <h2>What happens on a deploy</h2>
+    <div class="phases">
+      <div style="--i:0"><h3>1. Stop</h3><p>Workers take no new jobs</p></div>
+      <div style="--i:1"><h3>2. Finish</h3><p>Running jobs get up to 25 seconds</p></div>
+      <div style="--i:2"><h3>3. Put back</h3><p>Unfinished jobs return to Redis and start over</p></div>
+    </div>
+    <div class="fuse"><i></i></div>
+    <div class="lost">
+      <canvas data-s="tomb" data-px="13"></canvas>
+      <div><h3>Killed without warning?</h3><p>The jobs it was running are lost. They had already left Redis.</p></div>
+    </div>
+    <div class="clash">
+      <h3>Does it get enough time?</h3>
+      <div class="need">Sidekiq wants 25 seconds</div>
+      <div class="kill">Supervisor: 10 sec</div><b class="cut">then it kills Sidekiq</b>
+    </div>
+    <aside>[0:45] On a deploy, Sidekiq gets a TERM signal. It stops picking up work and gives running jobs 25 seconds by default. Anything still going is put back in Redis and runs again from the beginning. So a job can run twice.
+NEXT → If the process is killed outright, say it runs out of memory, it has no chance to put anything back. Remember BRPOP took the job out of Redis before running it. That job is gone. This is the gap that the paid version closes.
+NEXT → Check what starts and stops Sidekiq for you. Supervisor, for example, waits only 10 seconds by default before killing a process. With that default, a job that needs longer than 10 seconds could be lost on a deploy.
+The fix is one line per Sidekiq program: stopwaitsecs=35. Whatever stops the container also has to wait at least that long.</aside>
+  </section>
+
+  <!-- 16 -->
+  <section class="slide habits" data-sky="sunset">
+    <h2>Writing safe jobs</h2>
+    <ol>
+      <li style="--i:0"><i>1</i><div><h3>Keep jobs short</h3><p>Split one long job into many small ones</p></div></li>
+      <li style="--i:1"><i>2</i><div><h3>Keep arguments small</h3><p>Pass a record or its ID, never a big pile of data</p></div></li>
+      <li style="--i:2"><i>3</i><div><h3>Make it safe to run twice</h3><p>Check “did I already send this?” before sending</p></div></li>
+      <li style="--i:3"><i>4</i><div><h3>Queue it after the data is saved</h3><p>A worker can start before your transaction commits</p></div></li>
+    </ol>
+    <aside>[0:55] These follow from what we just saw. Start with short jobs, because long ones cause the most trouble. A long job holds a thread the whole time, so other jobs wait behind it. If a deploy interrupts it, it starts again from the beginning. And if it fails near the end, the retry repeats all of it.
+The fix is to split it: one job finds the 1,000 records, then queues a small job for each one. If one fails, only that one retries.
+If a job can't be split: a resumable job saves its place as it goes, so after a deploy it carries on instead of starting over. Sidekiq has this built in from 7.3, called IterableJob, but only for native Sidekiq jobs, not ones that go through Active Job. Shopify's job-iteration gem does it for Active Job.
+Arguments live in Redis as text, so keep them small. Jobs can restart after a deploy or a retry, so running twice must be harmless. This matters most for anything that sends mail or moves money.
+And workers are fast: they can pick up a job before your transaction commits and not find the record. Queue the job after the commit, for example in an after_commit callback.</aside>
+  </section>
+
+  <!-- 17 -->
+  <section class="slide ent" data-sky="night" data-wipe="#0b0d1a">
+    <h2>Enterprise power-ups</h2>
+    <p class="lead">What the paid versions add to the free one</p>
+    <div class="ups">
+      <div style="--i:0"><p>Worker crashes mid-job</p><b>Super fetch</b><p>Keeps the job in Redis until it’s finished</p></div>
+      <div style="--i:1"><p>Deploy cuts off a long job</p><b>Rolling restarts</b><p>Old workers finish while new ones start</p></div>
+      <div style="--i:2"><p>Same job queued twice</p><b>Unique jobs</b><p>Skips the copy while the first is pending</p></div>
+      <div style="--i:3"><p>Partner API has a limit</p><b>Rate limiting</b><p>One shared limit across all workers</p></div>
+      <div style="--i:4"><p>Jobs on a schedule</p><b>Periodic jobs</b><p>Built in, no extra gem</p></div>
+    </div>
+    <aside>[0:50] Sidekiq has two paid versions, Pro and Enterprise. Each of these answers a problem we've just seen.
+Super fetch comes from Sidekiq Pro, which Enterprise builds on. It closes the crash gap: the job stays in Redis until it's done. A recovered job runs again, so "safe to run twice" still matters.
+Rolling restarts let long jobs finish during a deploy. Unique jobs are best effort, not a guarantee. Rate limits are shared by every process. Periodic jobs can replace a separate gem such as sidekiq-cron.
+None of these are automatic. Each one needs setting up.</aside>
+  </section>
+
+  <!-- 18 -->
+  <section class="slide end" data-sky="night" data-wipe="#e8392f">
+    <canvas id="mine" width="1920" height="1080" role="img" aria-label="A pixel miner digs rubies that ride an assembly line, become jobs, and get finished by Sidekiq"></canvas>
+    <div class="menu">
+      <h2>Questions?</h2>
+      <button data-go="again"><canvas data-s="gem" data-px="4"></canvas>Play again</button>
+      <button data-go="sidekiq"><canvas data-s="gem" data-px="4"></canvas>Back to Sidekiq</button>
+      <button data-go="talks"><canvas data-s="gem" data-px="4"></canvas>Watch the talks</button>
+    </div>
+    <b class="sign" style="left:456px">Rails app</b><b class="sign" style="left:880px">Queue</b><b class="sign" style="left:1320px">Worker</b><b class="sign" style="left:1716px">Done <span id="done">000</span></b>
+    <aside>[0:10] The whole talk in one picture: the Rails app digs up work, it waits in a queue, a worker runs it, and it's done. Both talks are free on the SF Ruby site. The conference is back on September 9, 2027 at SFJAZZ. Questions?
+Menu: up and down to choose, Enter to select, or click. "Back to Sidekiq" jumps to the Inside Sidekiq slide.</aside>
+  </section>
+
+  <div id="track"></div>
+  <canvas id="wipe" width="32" height="18"></canvas>
+</div>
+<script src="sprites.js"></script>
+<script src="deck.js"></script>
+<script src="mine.js"></script>
+<script>ready()</script>
+</body>
+</html>
